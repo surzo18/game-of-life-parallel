@@ -4,7 +4,9 @@ How do you compute the next generation of a grid when every cell needs its neigh
 
 **[Open the interactive board](https://surzo18.github.io/game-of-life-parallel/)** · [Browser source](docs/index.html) · [Rule tests](docs/life.test.cjs)
 
-![Animated example of the Game of Life grid](game_of_life.gif)
+[![Pulsar after three generations with the simulation controls](docs/board.jpg)](https://surzo18.github.io/game-of-life-parallel/)
+
+*The pulsar returns to its starting shape after three generations.* [Watch the original grid animation](game_of_life.gif).
 
 ## Try a pattern
 
