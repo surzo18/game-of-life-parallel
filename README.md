@@ -1,24 +1,37 @@
-# PA1 Paralel Alghorhitms
-### [FIELD OF STUDY at university]
+# Conway’s Game of Life
 
-<img src="./game_of_life.gif"/>
+How do you compute the next generation of a grid when every cell needs its neighbors? My 2020 coursework explored the problem in C#, C++ and TypeScript. A new interactive JavaScript demo lets you try the rules directly in a browser.
 
-## Getting Started
+**[Open the interactive board](https://surzo18.github.io/game-of-life-parallel/)** · [Browser source](docs/index.html) · [Rule tests](docs/life.test.cjs)
 
-Link on subject: NA
+![Animated example of the Game of Life grid](game_of_life.gif)
 
-In this project I've elaborated tasks from lessons. There is  3x implementation of GAME OF LIFE (parallel) in different programming languages.
-1. C#
-2. C++
-3. TS (Typescript) 
+## Try a pattern
 
-Project conttains only source fiels. Need to run node.js + typescript for typescript.
+Start with the pulsar and press **Step** three times. The original shape returns. Switch to the glider and step four times to see it move one cell diagonally. Use **Clear** to draw your own pattern.
 
-## Authors
+The browser demo works offline too. Open `docs/index.html` in a browser with `life.js` alongside it. Run the rule checks with `node docs/life.test.cjs`. They cover a still life, an oscillator, a glider, isolation and finite edges.
 
-* **Adrián Mindek** -  [Surzo18](https://github.com/surzo18)
+## Three parallel approaches
 
-## License
+| Version | How work is divided | What to look for |
+|---|---|---|
+| [C#](GoLC%23/GameOfLifeParallel.cs) | Nested `Parallel.For` loops over rows and columns | Which parts of the iteration can the runtime schedule together? |
+| [C++](GoLCpp/main.cpp) | One `std::thread` per row | Workers write into separate rows of the temporary board and join before the next generation. |
+| [TypeScript](GoLTS/main.ts) | Node.js [worker threads](GoLTS/worker.ts) and `Promise.all` | Each worker receives board data and returns a row. Copying that input has a cost. |
 
-Free for non-commercial use only.
+The browser demo runs a single-threaded reference implementation with a separate buffer for the next board. Cells outside the board stay dead. A cell with three live neighbors becomes or stays alive. With two live neighbors it keeps its current state. Otherwise it dies.
 
+## Running the original coursework
+
+These examples use different starting boards. They illustrate scheduling choices. A performance comparison would require the same starting cells, grid size, generation count and output settings.
+
+- **C#** · With the .NET 10 SDK, try `dotnet run --file "GoLC#/GameOfLifeParallel.cs"`.
+- **C++** · On Linux with a C++14 compiler, try `g++ -std=c++14 -pthread GoLCpp/main.cpp -o life && ./life`.
+- **TypeScript** · From `GoLTS/`, use `npm install --no-save typescript@5 @types/node@22`, then `npx tsc --module commonjs --target es2020 main.ts worker.ts` and `node main.js`. Compile both files so the worker can find `worker.js`.
+
+Stop a continuous console run with Ctrl+C. The rule tests above cover the browser version only.
+
+## Author and license
+
+[Adrián Mindek](https://github.com/surzo18) · Free for non-commercial use only.

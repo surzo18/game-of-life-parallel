@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conway’s Game of Life · Adrián Mindek</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f2ea;color:#1b3029;font:16px/1.5 system-ui,sans-serif}
+main{width:min(1120px,93%);margin:auto;padding:28px 0}
+header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding-bottom:18px;border-bottom:1px solid #c5cdc1}
+a{color:inherit;text-underline-offset:4px}
+small,.mono{font:600 12px/1.5 ui-monospace,monospace;text-transform:uppercase;letter-spacing:1.2px}
+h1{font-size:clamp(34px,6vw,72px);line-height:1;letter-spacing:-.06em;margin:28px 0 12px}
+p{margin:0 0 18px}
+section{display:grid;grid-template-columns:1fr 265px;gap:20px;align-items:start}
+.board{background:#102b27;color:#f5fff7;padding:15px;border-radius:20px;min-width:0}
+.board .row{padding:0 4px 14px}
+canvas{display:block;width:100%;aspect-ratio:3/2;touch-action:none;cursor:crosshair;border-radius:8px;outline-offset:3px}
+output{color:#c4f977}
+aside{padding:20px;background:#fffefa;border:1px solid #d5dacd;border-radius:20px}
+button,select{font:600 15px system-ui;color:inherit;background:#f2f3eb;border:1px solid #c9cfc5;border-radius:9px;padding:12px;cursor:pointer}
+button:hover,select:hover{border-color:#168963}
+button{flex:1}
+#run{background:#184e3e;color:white;border:1px solid #184e3e}
+select,input{width:100%;margin:7px 0 16px;accent-color:#184e3e}
+aside .row{margin-bottom:10px}
+aside p{font-size:14px;color:#425650;margin:10px 0 0}
+hr{margin:18px 0;border:none;border-top:1px solid #ccd5c9}
+footer{padding:18px 0;font-size:14px}
+@media(max-width:850px){section{grid-template-columns:1fr}.board{padding:10px}.mono{font-size:10px}aside{padding:15px}main{padding-top:16px}}
+</style>
+</head>
+<body>
+<main>
+<header><small>Adrián Mindek &nbsp; / &nbsp; Cellular automata</small><a href="https://github.com/surzo18/game-of-life-parallel">View the three implementations ↗</a></header>
+<h1>Conway’s Game of Life</h1>
+<p>Start a pattern, step through a generation or draw your own cells.</p>
+<section>
+<div class="board">
+<div class="row mono"><span>Generation <output id="generation">0</output></span><span>Alive <output id="count"></output></span><span id="state">Paused</span></div>
+<canvas id="grid" width="1152" height="768" tabindex="0" aria-label="Life board. Use arrow keys to select a cell and Enter to toggle it. Space starts or pauses."></canvas>
+</div>
+<aside>
+<label for="pattern" class="mono">Starting pattern</label>
+<select id="pattern"><option value="pulsar">Pulsar</option><option value="glider">Glider</option><option value="pentomino">R-pentomino</option><option value="line">Blinker</option><option value="soup">Random field</option><option value="empty">Empty board</option></select>
+<div class="row"><button id="run">Play</button><button id="step">Step</button></div>
+<div class="row"><button id="reset">Reset</button><button id="clear">Clear</button></div>
+<div class="row"><label for="speed" class="mono">Speed</label><span id="rate">5 gen/s</span></div>
+<input type="range" id="speed" min="1" max="25" value="5">
+<p id="note"></p>
+<hr>
+<b>Eight neighbors</b>
+<p>A live cell survives with two or three live neighbors. An empty cell becomes alive with exactly three. Beyond the grid, cells stay empty.</p>
+</aside>
+</section>
+<footer><span>Click or drag to draw. Use arrows and Enter on the board.</span><a href="https://github.com/surzo18">GitHub · surzo18</a></footer>
+</main>
+<script src="life.js"></script>
+<script>
+const byId = id => document.getElementById(id);
+const grid = byId('grid'), ctx = grid.getContext('2d');
+const width = 48, height = 32, tile = 24;
+let cells, start, generation, timer, ink = null, cursor = width * 16 + 24;
+const patterns = {
+  pulsar: ['..###...###..','','#....#.#....#','#....#.#....#','#....#.#....#','..###...###..','','..###...###..','#....#.#....#','#....#.#....#','#....#.#....#','','..###...###..'],
+  glider: ['.#.','..#','###'],
+  pentomino: ['.##','##.','.#.'],
+  line: ['###']
+};
+const notes = {
+  pulsar:'A three-step oscillator. Step three times to see the original shape again.',
+  glider:'Step four times. The glider moves one cell diagonally.',
+  pentomino:'Five live cells grow into a changing cloud. Watch what reaches the boundary.',
+  line:'A two-step oscillator. Watch three cells change direction.',
+  soup:'Reset repeats this exact starting field. Choose this pattern again after another preset for a new field.',
+  empty:'Draw cells on the board, then press Play. Reset returns to your starting drawing.'
+};
+function draw() {
+  ctx.fillStyle = '#0a211f';
+  ctx.fillRect(0,0,grid.width,grid.height);
+  let live = 0;
+  cells.forEach((value,i) => {
+    const x = i % width * tile, y = Math.floor(i / width) * tile;
+    ctx.fillStyle = value ? '#c1f66e' : '#1c3c36';
+    ctx.fillRect(x+1,y+1,tile-2,tile-2);
+    if (i===cursor && grid.matches(':focus-visible')) {
+      ctx.strokeStyle = '#ffb379';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(x+2,y+2,20,20);
+    }
+    live += value;
+  });
+  byId('count').textContent = live;
+  byId('generation').textContent = generation;
+}
+function play(on) {
+  clearInterval(timer);
+  timer = on ? setInterval(tick,1000 / Number(byId('speed').value)) : null;
+  byId('run').textContent = on ? 'Pause' : 'Play';
+  byId('state').textContent = on ? 'Running' : 'Paused';
+}
+function tick() {
+  cells = evolve(cells,width);
+  generation++;
+  draw();
+}
+function reset() {
+  play(false);
+  generation = 0;
+  cells = start.slice();
+  draw();
+}
+function choose() {
+  const key = byId('pattern').value;
+  start = new Uint8Array(width * height);
+  if (key === 'soup') start = start.map(()=>Number(Math.random()<0.26));
+  const rows = patterns[key] || [];
+  rows.forEach((line,y)=>[...line].forEach((value,x)=>{
+    if (value==='#') start[(y+Math.floor((height-rows.length)/2))*width+x+Math.floor((width-rows[0].length)/2)] = 1;
+  }));
+  byId('note').textContent = notes[key];
+  reset();
+}
+function paint(i,value) {
+  play(false);
+  cells[i] = value;
+  cursor = i;
+  if (!generation) start = cells.slice();
+  draw();
+}
+function point(e) {
+  const r = grid.getBoundingClientRect();
+  const x = Math.floor((e.clientX-r.left)*width/r.width);
+  const y = Math.floor((e.clientY-r.top)*height/r.height);
+  return x>=0 && x<width && y>=0 && y<height ? y*width+x : -1;
+}
+grid.onpointerdown = e=>{
+  const i = point(e);
+  if (i<0) return;
+  grid.setPointerCapture(e.pointerId);
+  ink = 1-cells[i];
+  paint(i,ink);
+};
+grid.onpointermove = e=>{
+  const i = point(e);
+  if (ink!==null && i>=0 && cells[i]!==ink) paint(i,ink);
+};
+grid.onlostpointercapture = grid.onpointercancel = grid.onpointerup = ()=>{ink=null;};
+grid.onfocus = grid.onblur = draw;
+grid.onkeydown = e=>{
+  const offsets = {ArrowUp:-width,ArrowDown:width,ArrowLeft:-1,ArrowRight:1};
+  if (e.key in offsets) cursor = Math.max(0, Math.min(cells.length-1, cursor+offsets[e.key]));
+  else if (e.key==='Enter') paint(cursor,1-cells[cursor]);
+  else if (e.key===' ') play(!timer);
+  else return;
+  e.preventDefault();
+  draw();
+};
+byId('run').onclick = ()=>play(!timer);
+byId('step').onclick = ()=>{play(false); tick();};
+byId('reset').onclick = reset;
+byId('clear').onclick = ()=>{byId('pattern').value='empty';choose();};
+byId('pattern').onchange = choose;
+byId('speed').oninput = e=>{
+  byId('rate').textContent = e.target.value+' gen/s';
+  if(timer) play(true);
+};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)play(false);});
+choose();
+</script>
+</body></html>
