@@ -1,5 +1,7 @@
 # Conway’s Game of Life
 
+<p><img src="./docs/stack/csharp.svg" alt="C#" height="32"> <img src="./docs/stack/cplusplus.svg" alt="C++" height="32"> <img src="./docs/stack/typescript.svg" alt="TypeScript" height="32"> <img src="./docs/stack/nodedotjs.svg" alt="Node.js" height="32"> <img src="./docs/stack/javascript.svg" alt="JavaScript" height="32"></p>
+
 How do you compute the next generation of a grid when every cell needs its neighbors? My 2020 coursework explored the problem in C#, C++ and TypeScript. A new interactive JavaScript demo lets you try the rules directly in a browser.
 
 **[Open the interactive board](https://surzo18.github.io/game-of-life-parallel/)** · [Browser source](docs/index.html) · [Rule tests](docs/life.test.cjs)
